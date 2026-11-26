@@ -635,6 +635,7 @@ function OngletDemandes({
   devisAcceptes,
   onDemarrerLivraison,
   onDelete,
+  onBulkDone,
   historique,
 }: {
   demandes:            Demande[];
@@ -642,6 +643,7 @@ function OngletDemandes({
   devisAcceptes:       Record<string, string>;
   onDemarrerLivraison: (demandeId: string) => void;
   onDelete:            (id: string) => Promise<void>;
+  onBulkDone:          (msg: string, type: "ok" | "err") => void;
   historique:          HistoriqueItem[];
 }) {
   const [modal,         setModal]         = useState<Demande | null>(null);
@@ -649,6 +651,7 @@ function OngletDemandes({
   const [loadingIds,    setLoadingIds]    = useState<Set<string>>(new Set());
   const [deletingId,    setDeletingId]    = useState<string | null>(null);
   const [showHisto,     setShowHisto]     = useState(false);
+  const selection = useSelection(demandes.map(d => d.id));
 
   async function handleDelete() {
     if (!deleteConfirm) return;
@@ -673,6 +676,7 @@ function OngletDemandes({
 
   return (
     <>
+      <BulkBar selection={selection} total={demandes.length} endpoint="/api/admin/demandes" noun="demande(s)" onDone={onBulkDone} />
       <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
         {demandes.map(d => (
           <div key={d.id} style={cardStyle}>
@@ -685,6 +689,7 @@ function OngletDemandes({
                 <p style={{ margin: "2px 0 0", fontSize: "12px", color: "#888" }}>{d.client_email}</p>
               </div>
               <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                <SelectBox selection={selection} id={d.id} />
                 <UrgenceBadge score={d.scoring_urgence} />
                 <button
                   onClick={() => setDeleteConfirm(d)}
@@ -892,6 +897,7 @@ function OngletDevis({
   onRefresh,
   onCreerLivraison,
   onDelete,
+  onBulkDone,
   historique,
 }: {
   devis:            Devis[];
@@ -899,8 +905,10 @@ function OngletDevis({
   onRefresh:        () => void;
   onCreerLivraison: (demandeId: string) => void;
   onDelete:         (id: string) => Promise<void>;
+  onBulkDone:       (msg: string, type: "ok" | "err") => void;
   historique:       HistoriqueItem[];
 }) {
+  const selection = useSelection(devis.map(d => d.id));
   const [modal,         setModal]         = useState<Devis | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<Devis | null>(null);
   const [deletingId,    setDeletingId]    = useState<string | null>(null);
@@ -976,6 +984,7 @@ function OngletDevis({
 
   return (
     <>
+      <BulkBar selection={selection} total={devis.length} endpoint="/api/admin/devis" noun="devis" onDone={onBulkDone} />
       <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
         {devis.map(d => (
           <div key={d.id} style={cardStyle}>
@@ -987,6 +996,7 @@ function OngletDevis({
                 <p style={{ margin: "2px 0 0", fontSize: "12px", color: "#888" }}>{d.reference}</p>
               </div>
               <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                <SelectBox selection={selection} id={d.id} />
                 <DevisStatutBadge statut={d.statut} />
                 <button
                   onClick={() => setDeleteConfirm(d)}
@@ -1346,13 +1356,16 @@ function OngletFactures({
   factures,
   onRelancer,
   onDelete,
+  onBulkDone,
   historique,
 }: {
   factures:    Facture[];
   onRelancer:  (factureId: string) => Promise<string>;
   onDelete:    (id: string) => Promise<void>;
+  onBulkDone:  (msg: string, type: "ok" | "err") => void;
   historique:  HistoriqueItem[];
 }) {
+  const selection = useSelection(factures.map(f => f.id));
   const [loadingIds,    setLoadingIds]    = useState<Set<string>>(new Set());
   const [emailPreview,  setEmailPreview]  = useState<string | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<Facture | null>(null);
@@ -1383,6 +1396,7 @@ function OngletFactures({
 
   return (
     <>
+      <BulkBar selection={selection} total={factures.length} endpoint="/api/admin/factures" noun="facture(s)" onDone={onBulkDone} />
       <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
         {factures.map(f => (
           <div key={f.id} style={cardStyle}>
@@ -1392,6 +1406,7 @@ function OngletFactures({
                 <p style={{ margin: "2px 0 0", fontSize: "12px", color: "#888" }}>{f.reference}</p>
               </div>
               <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                <SelectBox selection={selection} id={f.id} />
                 <StatutPaiementBadge facture={f} />
                 <button
                   onClick={() => setDeleteConfirm(f)}
@@ -1736,6 +1751,7 @@ function OngletFournisseurs({
     if (search && !f.nom.toLowerCase().includes(search.toLowerCase())) return false;
     return true;
   });
+  const selection = useSelection(filtered.map(f => f.id));
 
   return (
     <>
@@ -1763,6 +1779,8 @@ function OngletFournisseurs({
 
       {filtered.length === 0 && <EmptyState message="Aucun fournisseur trouvé" />}
 
+      <BulkBar selection={selection} total={filtered.length} endpoint="/api/admin/fournisseurs" noun="fournisseur(s)"
+        onDone={(msg, type) => { onShowToast(msg, type); onRefresh(); }} />
       <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
         {filtered.map(f => (
           <div key={f.id} style={cardStyle}>
@@ -1788,6 +1806,7 @@ function OngletFournisseurs({
                   <p style={{ margin: "1px 0 0", fontSize: "10px", color: "#aaa" }}>{f.nb_missions} mission{f.nb_missions !== 1 ? "s" : ""}</p>
                 </div>
               )}
+              <SelectBox selection={selection} id={f.id} />
             </div>
 
             {/* Tags */}
@@ -2090,6 +2109,7 @@ function OngletLivraisons({
   const [deleteConfirm, setDeleteConfirm] = useState<Livraison | null>(null);
   const [deletingId,    setDeletingId]    = useState<string | null>(null);
   const [checklist,     setChecklist]     = useState<Record<string, ChecklistDoc[]>>({});
+  const selection = useSelection(livraisons.map(l => l.id));
   const [newStatut,     setNewStatut]     = useState("");
   const [loadingStatut, setLoadingStatut] = useState(false);
   const [loadingCreate, setLoadingCreate] = useState(false);
@@ -2217,6 +2237,8 @@ function OngletLivraisons({
 
       {livraisons.length === 0 && <EmptyState message="Aucune livraison en cours" />}
 
+      <BulkBar selection={selection} total={livraisons.length} endpoint="/api/admin/livraisons" noun="livraison(s)"
+        onDone={(msg, type) => { onShowToast(msg, type); onRefresh(); }} />
       <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
         {livraisons.map(l => (
           <div key={l.id} style={{ ...cardStyle, borderTop: isRetard(l) ? `3px solid ${RED}` : "3px solid transparent" }}>
@@ -2232,6 +2254,7 @@ function OngletLivraisons({
                 </p>
               </div>
               <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                <SelectBox selection={selection} id={l.id} />
                 {isRetard(l) && (
                   <span style={{ backgroundColor: RED, color: "#fff", padding: "2px 8px", borderRadius: "20px", fontSize: "11px", fontWeight: 700, whiteSpace: "nowrap" }}>Retard</span>
                 )}
@@ -2491,6 +2514,123 @@ function EmptyState({ message }: { message: string }) {
   );
 }
 
+// ─── Sélection multiple (partagée par tous les onglets à liste) ──────────────
+
+/** Gère la sélection d'une liste ; purge automatiquement les ids qui ne sont plus visibles. */
+function useSelection(ids: string[]) {
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const key = ids.join(",");
+  useEffect(() => {
+    setSel(prev => {
+      const next = new Set(Array.from(prev).filter(id => ids.includes(id)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [key]); // dépend du contenu de la liste, pas de la référence du tableau
+  const allSelected = ids.length > 0 && ids.every(id => sel.has(id));
+  return {
+    sel,
+    allSelected,
+    toggle:    (id: string) => setSel(prev => { const s = new Set(prev); if (s.has(id)) s.delete(id); else s.add(id); return s; }),
+    toggleAll: () => setSel(allSelected ? new Set() : new Set(ids)),
+    clear:     () => setSel(new Set()),
+  };
+}
+type Selection = ReturnType<typeof useSelection>;
+
+function SelectBox({ selection, id }: { selection: Selection; id: string }) {
+  return (
+    <input
+      type="checkbox"
+      checked={selection.sel.has(id)}
+      onChange={() => selection.toggle(id)}
+      onClick={e => e.stopPropagation()}
+      aria-label="Sélectionner"
+      style={{ width: "22px", height: "22px", margin: 0, flexShrink: 0, cursor: "pointer", accentColor: RED }}
+    />
+  );
+}
+
+/** Barre « Tout sélectionner » + suppression groupée via les routes DELETE unitaires existantes. */
+function BulkBar({
+  selection, total, endpoint, noun, onDone,
+}: {
+  selection: Selection;
+  total:     number;
+  endpoint:  string;                                    // ex. "/api/admin/devis"
+  noun:      string;                                    // ex. "devis"
+  onDone:    (msg: string, type: "ok" | "err") => void; // toast + rafraîchissement
+}) {
+  const [confirm,  setConfirm]  = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const count = selection.sel.size;
+  if (total === 0) return null;
+
+  async function handleBulkDelete() {
+    setDeleting(true);
+    const results = await Promise.allSettled(
+      Array.from(selection.sel).map(id =>
+        fetch(`${endpoint}/${id}`, { method: "DELETE" }).then(r => { if (!r.ok) throw new Error(); })
+      )
+    );
+    const fail = results.filter(r => r.status === "rejected").length;
+    const ok   = results.length - fail;
+    setDeleting(false);
+    setConfirm(false);
+    selection.clear();
+    onDone(
+      fail ? `${ok} supprimé(s), ${fail} échec(s)` : `${ok} ${noun} supprimé(s)`,
+      fail ? "err" : "ok",
+    );
+  }
+
+  return (
+    <>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px", padding: "8px 12px", backgroundColor: "#fff", border: "1px solid #efefef", borderRadius: "10px" }}>
+        <label style={{ display: "flex", alignItems: "center", gap: "10px", fontSize: "13px", color: "#555", cursor: "pointer" }}>
+          <input
+            type="checkbox"
+            checked={selection.allSelected}
+            onChange={selection.toggleAll}
+            style={{ width: "22px", height: "22px", margin: 0, cursor: "pointer", accentColor: RED }}
+          />
+          {count > 0 ? `${count} sélectionné(s) sur ${total}` : `Tout sélectionner (${total})`}
+        </label>
+        {count > 0 && (
+          <button onClick={() => setConfirm(true)} style={{ ...btnPrimary, padding: "6px 12px", fontSize: "13px", backgroundColor: "#e74c3c" }}>
+            Supprimer ({count})
+          </button>
+        )}
+      </div>
+
+      {confirm && (
+        <div
+          style={{ position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,0.5)", zIndex: 1100, display: "flex", alignItems: "center", justifyContent: "center", padding: "20px" }}
+          onClick={() => !deleting && setConfirm(false)}
+        >
+          <div style={{ backgroundColor: "#fff", borderRadius: "16px", padding: "24px 20px", width: "100%", maxWidth: "380px" }} onClick={e => e.stopPropagation()}>
+            <h3 style={{ margin: "0 0 8px", fontSize: "17px", fontWeight: 700, color: "#1a1a1a" }}>
+              Supprimer {count} {noun} ?
+            </h3>
+            <p style={{ margin: "0 0 20px", fontSize: "12px", color: "#e74c3c", fontWeight: 600 }}>
+              Les éléments sélectionnés seront retirés du tableau de bord.
+            </p>
+            <div style={{ display: "flex", gap: "10px" }}>
+              <button onClick={() => setConfirm(false)} disabled={deleting}
+                style={{ flex: 1, padding: "10px", borderRadius: "10px", border: "1px solid #ddd", background: "#fff", fontSize: "14px", fontWeight: 600, cursor: "pointer", color: "#555" }}>
+                Annuler
+              </button>
+              <button onClick={handleBulkDelete} disabled={deleting}
+                style={{ flex: 1, padding: "10px", borderRadius: "10px", border: "none", background: "#e74c3c", fontSize: "14px", fontWeight: 600, cursor: "pointer", color: "#fff", opacity: deleting ? 0.7 : 1 }}>
+                {deleting ? "Suppression…" : "Supprimer"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 // ─── Styles partagés ─────────────────────────────────────────────────────────
 
 const cardStyle: React.CSSProperties = {
@@ -2703,6 +2843,11 @@ export default function AdminDashboard() {
     }
   }
 
+  function handleBulkDone(msg: string, type: "ok" | "err") {
+    showToast(msg, type);
+    fetchData();
+  }
+
   // ── Calcul badge urgences ─────────────────────────────────────────────────
 
   const hasUrgent = data
@@ -2872,6 +3017,7 @@ export default function AdminDashboard() {
               devisAcceptes={devisAcceptes}
               onDemarrerLivraison={handleDemarrerLivraison}
               onDelete={handleDeleteDemande}
+              onBulkDone={handleBulkDone}
               historique={data.historique.demandes}
             />
           )}
@@ -2882,6 +3028,7 @@ export default function AdminDashboard() {
               onRefresh={fetchData}
               onCreerLivraison={handleDemarrerLivraison}
               onDelete={handleDeleteDevis}
+              onBulkDone={handleBulkDone}
               historique={data.historique.devis}
             />
           )}
@@ -2890,6 +3037,7 @@ export default function AdminDashboard() {
               factures={data.factures}
               onRelancer={handleRelancer}
               onDelete={handleDeleteFacture}
+              onBulkDone={handleBulkDone}
               historique={data.historique.factures}
             />
           )}

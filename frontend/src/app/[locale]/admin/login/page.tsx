@@ -8,6 +8,7 @@ export default function AdminLoginPage() {
   const [pwd,    setPwd]    = useState("");
   const [error,  setError]  = useState("");
   const [loading, setLoading] = useState(false);
+  const [showPwd, setShowPwd] = useState(false);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -69,22 +70,43 @@ export default function AdminLoginPage() {
           <label style={{ display: "block", marginBottom: "8px", fontSize: "14px", fontWeight: 600, color: "#333" }}>
             Mot de passe
           </label>
-          <input
-            type="password"
-            value={pwd}
-            onChange={e => setPwd(e.target.value)}
-            placeholder="••••••••"
-            required
-            autoFocus
-            style={{
-              width: "100%", padding: "12px 14px",
-              border: error ? "2px solid #C0392B" : "1.5px solid #ddd",
-              borderRadius: "10px",
-              fontSize: "16px",
-              outline: "none",
-              boxSizing: "border-box",
-            }}
-          />
+          <div style={{ position: "relative" }}>
+            <input
+              type={showPwd ? "text" : "password"}
+              value={pwd}
+              onChange={e => setPwd(e.target.value)}
+              placeholder="••••••••"
+              required
+              autoFocus
+              autoComplete="current-password"
+              style={{
+                width: "100%", padding: "12px 48px 12px 14px",
+                border: error ? "2px solid #C0392B" : "1.5px solid #ddd",
+                borderRadius: "10px",
+                fontSize: "16px",
+                outline: "none",
+                boxSizing: "border-box",
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPwd(s => !s)}
+              aria-label={showPwd ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+              title={showPwd ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+              style={{
+                position: "absolute", right: "4px", top: "50%", transform: "translateY(-50%)",
+                width: "40px", height: "40px",
+                background: "none", border: "none", cursor: "pointer", color: "#888",
+                display: "flex", alignItems: "center", justifyContent: "center",
+              }}
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                <circle cx="12" cy="12" r="3" />
+                {showPwd && <line x1="2" y1="2" x2="22" y2="22" />}
+              </svg>
+            </button>
+          </div>
 
           {error && (
             <p style={{ color: "#C0392B", fontSize: "13px", marginTop: "8px" }}>{error}</p>
