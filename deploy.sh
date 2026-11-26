@@ -37,14 +37,14 @@ ssh $VPS_USER@$VPS_IP << 'REMOTE'
   docker compose ps
 REMOTE
 
-# ÉTAPE 4 : Cron renouvellement SSL (lundi 3h)
+# ÉTAPE 4 : Cron renouvellement SSL (tous les jours 3h)
 ssh $VPS_USER@$VPS_IP << 'REMOTE'
-  (crontab -l 2>/dev/null; echo "0 3 * * 1 certbot renew --quiet && \
-    cp /etc/letsencrypt/live/cnlsourcing.com/fullchain.pem \
-       /opt/cnl-sourcing/nginx/ssl/ && \
-    cp /etc/letsencrypt/live/cnlsourcing.com/privkey.pem \
-       /opt/cnl-sourcing/nginx/ssl/ && \
-    docker exec cnl_nginx nginx -s reload") | crontab -
+  # certbot --standalone a besoin du port 80, occupé par cnl_nginx :
+  # on l'arrête le temps du renouvellement (pre-hook ne s'exécute que si un renouvellement est dû)
+  (crontab -l 2>/dev/null | grep -v "certbot renew"; echo "0 3 * * * certbot renew --cert-name cnlsourcing.com --quiet \
+--pre-hook 'docker stop cnl_nginx' \
+--deploy-hook 'cp /etc/letsencrypt/live/cnlsourcing.com/fullchain.pem /etc/letsencrypt/live/cnlsourcing.com/privkey.pem /opt/cnl-sourcing/nginx/ssl/' \
+--post-hook 'docker start cnl_nginx'") | crontab -
 REMOTE
 
 echo "Déploiement terminé — https://cnlsourcing.com"

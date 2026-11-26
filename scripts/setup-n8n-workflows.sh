@@ -13,7 +13,7 @@ N8N_CONTAINER="cnl_n8n"
 
 echo "=== Import des workflows n8n ==="
 
-for wf in WF-01_analyse_demande WF-11_linkedin_posts WF-14_veille_rss WF-15_digest_hebdo WF-16_alertes_sectorielles; do
+for wf in WF-01_analyse_demande WF-15_digest_hebdo WF-16_alertes_sectorielles; do
   FILE="${WORKFLOWS_DIR}/${wf}.json"
   if [ -f "$FILE" ]; then
     echo "→ Import $wf ..."
@@ -48,10 +48,8 @@ echo "=== Activation des workflows dans n8n ==="
 echo ""
 echo "Connecte-toi à https://cnlsourcing.com/n8n puis active manuellement :"
 echo "  ✓ WF-01 — Analyse demande (webhook)"
-echo "  ✓ WF-14 — Veille RSS (cron quotidien 7h)"
 echo "  ✓ WF-15 — Récepteur Telegram (webhook permanent)"
 echo "  ✓ WF-16 — Check-in Anna (cron lundi 9h)"
-echo "  ✗ WF-11 — Générateur LinkedIn (activer quand LinkedIn prêt)"
 echo ""
 echo "=== Migration base de données ==="
 echo ""
