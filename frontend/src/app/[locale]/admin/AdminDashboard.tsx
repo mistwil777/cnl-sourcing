@@ -2567,18 +2567,23 @@ function BulkBar({
 
   async function handleBulkDelete() {
     setDeleting(true);
-    const results = await Promise.allSettled(
-      Array.from(selection.sel).map(id =>
-        fetch(`${endpoint}/${id}`, { method: "DELETE" }).then(r => { if (!r.ok) throw new Error(); })
-      )
-    );
-    const fail = results.filter(r => r.status === "rejected").length;
-    const ok   = results.length - fail;
+    const ids = Array.from(selection.sel);
+    let fail = 0;
+    // Lots de 4 : reste sous le rate limit nginx /api/ (10 r/s, burst 20)
+    for (let i = 0; i < ids.length; i += 4) {
+      const results = await Promise.allSettled(
+        ids.slice(i, i + 4).map(id =>
+          fetch(`${endpoint}/${id}`, { method: "DELETE" }).then(r => { if (!r.ok) throw new Error(); })
+        )
+      );
+      fail += results.filter(r => r.status === "rejected").length;
+    }
+    const ok = ids.length - fail;
     setDeleting(false);
     setConfirm(false);
     selection.clear();
     onDone(
-      fail ? `${ok} supprimé(s), ${fail} échec(s)` : `${ok} ${noun} supprimé(s)`,
+      fail ? `${ok} élément(s) supprimé(s), ${fail} échec(s)` : `${ok} élément(s) supprimé(s)`,
       fail ? "err" : "ok",
     );
   }
