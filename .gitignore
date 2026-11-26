@@ -73,3 +73,8 @@ coverage/
 # Misc
 *.bak
 *.tmp
+
+# Données runtime (jamais versionnées)
+data/lancedb/
+backups/
+nginx/ssl/

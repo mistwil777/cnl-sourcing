@@ -7,7 +7,6 @@ volumes:
   lancedb_data:
   n8n_data:
   redis_data:
-  ollama_data:
 
 services:
   # ─── Nginx (reverse proxy) ────────────────────────────────────────────────
@@ -122,18 +121,3 @@ services:
       - "6379:6379"
     networks:
       - cnl_network
-
-  # ─── Ollama — LLM local pour tâches internes (scoring RAG) ───────────────
-  ollama:
-    image: ollama/ollama:latest
-    container_name: cnl_ollama
-    restart: unless-stopped
-    volumes:
-      - ollama_data:/root/.ollama
-      - lancedb_data:/app/lancedb_data
-    expose:
-      - "11434"
-    networks:
-      - cnl_network
-    # Sans GPU : utiliser phi3:mini (~2GB) ou llama3.2:1b (~1GB)
-    # Lancer après démarrage : docker exec cnl_ollama ollama pull phi3:mini
