@@ -11,10 +11,8 @@ VPS : Scaleway 51.158.109.135 — Domaine : cnlsourcing.com
 ```
 Charge uniquement la skill pertinente, jamais plus de 2 à la fois.
 
-## Atelier de skills
-Repo : github.com/mistwil777/wilfried-ai-factory (privé)
-Index local : ~/.claude/skills/INDEX.md
-Sync : `bash ~/Documents/GitHub/wilfried-ai-factory/sync-skills.sh`
+## Skills
+Index local : ~/.claude/skills/INDEX.md (copies locales, plus de dépôt source ni de sync)
 
 ### Skills actives sur ce projet
 | Skill | Statut |
