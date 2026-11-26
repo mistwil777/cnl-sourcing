@@ -427,10 +427,14 @@ function OngletEmails({
   emails,
   loading,
   onRefresh,
+  onEmailsChange,
+  onShowToast,
 }: {
-  emails:    EmailItem[];
-  loading:   boolean;
-  onRefresh: () => void;
+  emails:         EmailItem[];
+  loading:        boolean;
+  onRefresh:      () => void;
+  onEmailsChange: (fn: (prev: EmailItem[]) => EmailItem[]) => void;
+  onShowToast:    (msg: string, type: "ok" | "err") => void;
 }) {
   const [selected,    setSelected]    = useState<EmailItem | null>(null);
   const [draft,       setDraft]       = useState("");
@@ -444,6 +448,47 @@ function OngletEmails({
     if (filter === "important") return e.importance >= 4;
     return true;
   });
+  const selection = useSelection(visible.map(e => e.id));
+
+  /** Lu / non lu / corbeille Gmail. Renvoie true si l'action a réussi. */
+  async function emailAction(action: "read" | "unread" | "delete", ids: string[]): Promise<boolean> {
+    try {
+      const res = await fetch("/api/admin/emails/actions", {
+        method:  "POST",
+        headers: { "Content-Type": "application/json" },
+        body:    JSON.stringify({ action, uids: ids.map(Number) }),
+      });
+      if (!res.ok) throw new Error();
+      const set = new Set(ids);
+      onEmailsChange(prev => action === "delete"
+        ? prev.filter(e => !set.has(e.id))
+        : prev.map(e => set.has(e.id) ? { ...e, seen: action === "read" } : e));
+      return true;
+    } catch {
+      onShowToast("Action impossible sur la boîte mail", "err");
+      return false;
+    }
+  }
+
+  async function bulkSeen(action: "read" | "unread") {
+    const ids = Array.from(selection.sel);
+    if (await emailAction(action, ids)) {
+      selection.clear();
+      onShowToast(`${ids.length} email(s) marqué(s) comme ${action === "read" ? "lu(s)" : "non lu(s)"}`, "ok");
+    }
+  }
+
+  async function deleteOne(e: EmailItem) {
+    if (await emailAction("delete", [e.id])) {
+      if (selected?.id === e.id) { setSelected(null); setDraft(""); }
+      onShowToast("Email déplacé dans la corbeille", "ok");
+    }
+  }
+
+  const iconBtn: React.CSSProperties = {
+    background: "#f2f2f2", border: "none", borderRadius: "8px", padding: "5px 10px",
+    fontSize: "12px", fontWeight: 600, color: "#555", cursor: "pointer",
+  };
 
   async function handleGenerateDraft(e: EmailItem) {
     setDrafting(true);
@@ -506,6 +551,17 @@ function OngletEmails({
 
       {visible.length === 0 && <EmptyState message="Aucun email dans cette catégorie" />}
 
+      <BulkBar
+        selection={selection} total={visible.length} noun="email(s)"
+        deleteNote="Les emails seront déplacés dans la corbeille Gmail (récupérables 30 jours)."
+        onBulkDelete={async ids => (await emailAction("delete", ids)) ? 0 : ids.length}
+        onDone={onShowToast}
+        extra={<>
+          <button onClick={() => bulkSeen("read")}   style={iconBtn}>Marquer lu</button>
+          <button onClick={() => bulkSeen("unread")} style={iconBtn}>Non lu</button>
+        </>}
+      />
+
       {/* ── Liste emails ─────────────────────────────────────────────────── */}
       <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
         {visible.map(e => {
@@ -522,7 +578,8 @@ function OngletEmails({
                 cursor: "pointer",
               }}
             >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "4px" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "10px", marginBottom: "4px" }}>
+                <SelectBox selection={selection} id={e.id} />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <p style={{ margin: 0, fontSize: "14px", fontWeight: e.seen ? 500 : 700, color: "#1a1a1a", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                     {e.from}
@@ -541,6 +598,13 @@ function OngletEmails({
                 <p style={{ margin: "4px 0 0", fontSize: "11px", color: impColor, fontWeight: 600 }}>→ {e.action}</p>
               )}
               {sent && <p style={{ margin: "4px 0 0", fontSize: "11px", color: GREEN, fontWeight: 700 }}>✓ Réponse envoyée</p>}
+              <div style={{ display: "flex", gap: "6px", marginTop: "8px" }} onClick={ev => ev.stopPropagation()}>
+                <button onClick={() => { setSelected(e); setDraft(""); }} style={iconBtn}>Répondre</button>
+                <button onClick={() => emailAction(e.seen ? "unread" : "read", [e.id])} style={iconBtn}>
+                  {e.seen ? "Marquer non lu" : "Marquer lu"}
+                </button>
+                <button onClick={() => deleteOne(e)} style={{ ...iconBtn, color: "#e74c3c" }}>Supprimer</button>
+              </div>
             </div>
           );
         })}
@@ -2552,13 +2616,16 @@ function SelectBox({ selection, id }: { selection: Selection; id: string }) {
 
 /** Barre « Tout sélectionner » + suppression groupée via les routes DELETE unitaires existantes. */
 function BulkBar({
-  selection, total, endpoint, noun, onDone,
+  selection, total, endpoint, noun, onDone, onBulkDelete, extra, deleteNote,
 }: {
-  selection: Selection;
-  total:     number;
-  endpoint:  string;                                    // ex. "/api/admin/devis"
-  noun:      string;                                    // ex. "devis"
-  onDone:    (msg: string, type: "ok" | "err") => void; // toast + rafraîchissement
+  selection:     Selection;
+  total:         number;
+  endpoint?:     string;                                    // ex. "/api/admin/devis" (DELETE unitaire par id)
+  noun:          string;                                    // ex. "devis"
+  onDone:        (msg: string, type: "ok" | "err") => void; // toast + rafraîchissement
+  onBulkDelete?: (ids: string[]) => Promise<number>;        // suppression personnalisée → nb d'échecs
+  extra?:        React.ReactNode;                           // actions supplémentaires (sélection non vide)
+  deleteNote?:   string;
 }) {
   const [confirm,  setConfirm]  = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -2568,9 +2635,9 @@ function BulkBar({
   async function handleBulkDelete() {
     setDeleting(true);
     const ids = Array.from(selection.sel);
-    let fail = 0;
+    let fail = onBulkDelete ? await onBulkDelete(ids) : 0;
     // Lots de 4 : reste sous le rate limit nginx /api/ (10 r/s, burst 20)
-    for (let i = 0; i < ids.length; i += 4) {
+    for (let i = 0; !onBulkDelete && i < ids.length; i += 4) {
       const results = await Promise.allSettled(
         ids.slice(i, i + 4).map(id =>
           fetch(`${endpoint}/${id}`, { method: "DELETE" }).then(r => { if (!r.ok) throw new Error(); })
@@ -2601,9 +2668,12 @@ function BulkBar({
           {count > 0 ? `${count} sélectionné(s) sur ${total}` : `Tout sélectionner (${total})`}
         </label>
         {count > 0 && (
-          <button onClick={() => setConfirm(true)} style={{ ...btnPrimary, padding: "6px 12px", fontSize: "13px", backgroundColor: "#e74c3c" }}>
-            Supprimer ({count})
-          </button>
+          <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", justifyContent: "flex-end" }}>
+            {extra}
+            <button onClick={() => setConfirm(true)} style={{ ...btnPrimary, padding: "6px 12px", fontSize: "13px", backgroundColor: "#e74c3c" }}>
+              Supprimer ({count})
+            </button>
+          </div>
         )}
       </div>
 
@@ -2617,7 +2687,7 @@ function BulkBar({
               Supprimer {count} {noun} ?
             </h3>
             <p style={{ margin: "0 0 20px", fontSize: "12px", color: "#e74c3c", fontWeight: 600 }}>
-              Les éléments sélectionnés seront retirés du tableau de bord.
+              {deleteNote ?? "Les éléments sélectionnés seront retirés du tableau de bord."}
             </p>
             <div style={{ display: "flex", gap: "10px" }}>
               <button onClick={() => setConfirm(false)} disabled={deleting}
@@ -3013,6 +3083,8 @@ export default function AdminDashboard() {
               emails={emails}
               loading={emailsLoading}
               onRefresh={() => fetchEmails(true)}
+              onEmailsChange={setEmails}
+              onShowToast={showToast}
             />
           )}
           {activeTab === "Demandes" && (

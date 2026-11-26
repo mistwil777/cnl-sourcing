@@ -1,21 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth/admin";
-import Redis from "ioredis";
-
-const CACHE_KEY = "emails:inbox:v1";
-const CACHE_TTL = 15 * 60; // 15 minutes
-
-function makeRedis() {
-  return new Redis({
-    host:                 process.env.REDIS_HOST     || "localhost",
-    port:                 parseInt(process.env.REDIS_PORT || "6379"),
-    password:             process.env.REDIS_PASSWORD || undefined,
-    lazyConnect:          true,
-    enableReadyCheck:     false,
-    maxRetriesPerRequest: 1,
-    connectTimeout:       3000,
-  });
-}
+import { CACHE_KEY, CACHE_TTL, makeRedis, connectGmail } from "@/lib/email/inbox";
 
 export interface EmailItem {
   id:         string;
@@ -50,28 +35,15 @@ export async function GET(req: NextRequest) {
   }
 
   // ── Fetch IMAP ─────────────────────────────────────────────────────────────
-  const appPassword = process.env.GMAIL_APP_PASSWORD;
-  const gmailUser   = process.env.GMAIL_FROM_ADDRESS ?? "cnlsourcingvn@gmail.com";
-
-  if (!appPassword) {
+  if (!process.env.GMAIL_APP_PASSWORD) {
     return NextResponse.json({ error: "GMAIL_APP_PASSWORD non configuré" }, { status: 503 });
   }
 
   let emails: Omit<EmailItem, "importance" | "resume" | "action">[] = [];
 
   try {
-    const { ImapFlow }    = await import("imapflow");
     const { simpleParser } = await import("mailparser");
-
-    const client = new ImapFlow({
-      host:   "imap.gmail.com",
-      port:   993,
-      secure: true,
-      auth:   { user: gmailUser, pass: appPassword },
-      logger: false,
-    });
-
-    await client.connect();
+    const client = (await connectGmail())!;
     const lock = await client.getMailboxLock("INBOX");
 
     try {
